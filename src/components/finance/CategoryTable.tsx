@@ -3,8 +3,8 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { AmountText } from "@/components/finance/AmountText";
+import { monthEnd, monthOf } from "@/lib/dates";
 import type { CategoryRow } from "@/lib/insights/aggregate";
-import { shiftMonth } from "@/lib/insights/page";
 import {
   groupTransactionsHref,
   leafTransactionsHref,
@@ -52,12 +52,14 @@ function AmountCell({
 export function CategoryTable({
   rows,
   month,
+  lastMonthThrough,
   open: openProp,
   onToggle,
   highlight = null,
 }: {
   rows: CategoryRow[];
   month: string;
+  lastMonthThrough: string;
   /** Names of the expanded groups. Omit for an uncontrolled table. */
   open?: Set<string>;
   onToggle?: (name: string) => void;
@@ -81,7 +83,11 @@ export function CategoryTable({
       return next;
     });
   };
-  const lastMonth = shiftMonth(month, -1);
+  const lastMonth = monthOf(lastMonthThrough);
+  const lastMonthLabel =
+    lastMonthThrough < monthEnd(lastMonth)
+      ? `Last month (1–${Number(lastMonthThrough.slice(8, 10))})`
+      : "Last month";
   const avgMonths = rows[0]?.avgMonths ?? 0;
   const hasAvg = avgMonths > 0;
   const avgLabel = hasAvg ? `Avg (${avgMonths} mo)` : "Avg (no full months)";
@@ -95,7 +101,7 @@ export function CategoryTable({
       >
         <span>Category</span>
         <span className="text-right">This month</span>
-        <span className="text-right">Last month</span>
+        <span className="text-right">{lastMonthLabel}</span>
         <span className="text-right">{avgLabel}</span>
         <span className="text-right">Share</span>
       </div>
@@ -103,8 +109,8 @@ export function CategoryTable({
         const expandable = (r.leaves?.length ?? 0) > 0;
         const isOpen = open.has(r.name);
         const rowId = categoryRowId(r.id ?? "uncategorized");
-        const groupHref = (m: string) =>
-          r.id === null ? null : groupTransactionsHref(r.id, m);
+        const groupHref = (m: string, through?: string) =>
+          r.id === null ? null : groupTransactionsHref(r.id, m, through);
         const nameContent = (
           <>
             <ChevronRight
@@ -154,7 +160,7 @@ export function CategoryTable({
               <AmountCell cents={r.thisMonth} href={groupHref(month)} />
               <AmountCell
                 cents={r.lastMonth}
-                href={groupHref(lastMonth)}
+                href={groupHref(lastMonth, lastMonthThrough)}
                 muted
               />
               {hasAvg ? (
@@ -174,8 +180,10 @@ export function CategoryTable({
             {isOpen && (
               <div id={`${rowId}-leaves`}>
                 {r.leaves?.map((l) => {
-                  const leafHref = (m: string) =>
-                    l.id === null ? null : leafTransactionsHref(l.id, m);
+                  const leafHref = (m: string, through?: string) =>
+                    l.id === null
+                      ? null
+                      : leafTransactionsHref(l.id, m, through);
                   return (
                     <div
                       key={l.name}
@@ -193,7 +201,7 @@ export function CategoryTable({
                       <AmountCell cents={l.thisMonth} href={leafHref(month)} />
                       <AmountCell
                         cents={l.lastMonth}
-                        href={leafHref(lastMonth)}
+                        href={leafHref(lastMonth, lastMonthThrough)}
                         muted
                       />
                       {hasAvg ? (

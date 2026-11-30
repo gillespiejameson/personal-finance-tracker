@@ -61,8 +61,10 @@ describe("buildInsightsPage", () => {
     expect(page.breakdown[0]).toMatchObject({
       name: "Food",
       thisMonth: 22000,
+      lastMonth: 20000,
       avg: 22000,
       avgMonths: 3,
+      leaves: [{ name: "Groceries", lastMonth: 20000 }],
     });
   });
   it("uses fewer months when fewer are complete and always includes the selected month", () => {
@@ -110,12 +112,25 @@ describe("buildInsightsPage", () => {
     }
     const current = buildInsightsPage(lines, "2026-09", "2026-09-10");
     expect(current.partialComparison).toBe(true);
-    expect(current.lastTotals).toEqual(
-      monthTotalsThrough(lines, "2026-08", 10),
-    );
+    expect(current.lastTotals).toEqual(monthTotalsThrough(lines, "2026-08-10"));
     expect(current.lastTotals.variable).toBe(10000);
+    expect(current.lastMonthThrough).toBe("2026-08-10");
+    expect(current.breakdown[0].lastMonth).toBe(10000);
     const past = buildInsightsPage(lines, "2026-08", "2026-09-10");
     expect(past.partialComparison).toBe(false);
     expect(past.lastTotals.variable).toBe(22000 + 50000);
+    expect(past.lastMonthThrough).toBe("2026-07-31");
+    expect(past.breakdown[0].lastMonth).toBe(22000 + 50000);
+  });
+
+  it("clamps the comparison to the end of a shorter previous month", () => {
+    const lines = [
+      line("2024-02", 28, -1000, "Acme Grocery"),
+      line("2024-02", 29, -2000, "Acme Grocery"),
+    ];
+    const page = buildInsightsPage(lines, "2024-03", "2024-03-31");
+    expect(page.lastMonthThrough).toBe("2024-02-29");
+    expect(page.lastTotals.spent).toBe(3000);
+    expect(page.breakdown[0].lastMonth).toBe(3000);
   });
 });

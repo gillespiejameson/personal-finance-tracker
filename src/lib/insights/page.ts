@@ -1,3 +1,4 @@
+import { monthEnd } from "@/lib/dates";
 import {
   type CategoryRow,
   categoryBreakdown,
@@ -28,6 +29,7 @@ export type InsightsPage = {
   avgMonths: AvgMonths;
   /** The month-over-month comparison is cut at today's day of month. */
   partialComparison: boolean;
+  lastMonthThrough: string;
   breakdown: CategoryRow[];
   waterfall: WaterfallStep[];
   history: MonthRow[];
@@ -72,9 +74,14 @@ export function buildInsightsPage(
   // the month before it; a finished month compares whole to whole.
   const isCurrent = month === current;
   const prev = shiftMonth(month, -1);
-  const lastTotals = isCurrent
-    ? monthTotalsThrough(lines, prev, Number(today.slice(8, 10)))
-    : (totals.get(prev) ?? ZERO);
+  const prevEnd = monthEnd(prev);
+  const sameDayLastMonth = `${prev}-${today.slice(8, 10)}`;
+  const lastMonthThrough =
+    isCurrent && sameDayLastMonth < prevEnd ? sameDayLastMonth : prevEnd;
+  const lastTotals =
+    lastMonthThrough < prevEnd
+      ? monthTotalsThrough(lines, lastMonthThrough)
+      : (totals.get(prev) ?? ZERO);
   return {
     month,
     months,
@@ -83,7 +90,8 @@ export function buildInsightsPage(
     avgWindow,
     avgMonths,
     partialComparison: isCurrent,
-    breakdown: categoryBreakdown(lines, month, avgWindow),
+    lastMonthThrough,
+    breakdown: categoryBreakdown(lines, month, avgWindow, lastMonthThrough),
     waterfall: waterfallSteps(t),
     history: cashFlowHistory(lines, historyMonths),
     topByDollars: topMerchants(lines, month, "dollars"),

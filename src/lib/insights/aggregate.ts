@@ -1,5 +1,5 @@
 import { PARENT_COLORS } from "@/lib/categories/palette";
-import { monthEnd } from "@/lib/dates";
+import { monthEnd, monthOf } from "@/lib/dates";
 import type { Line } from "./lines";
 
 export type Bucket = "income" | "fixed" | "variable" | "savings";
@@ -65,22 +65,13 @@ export function monthTotals(lines: Line[]): Map<string, Totals> {
   return out;
 }
 
-/**
- * Totals for `month` counting only days 1..`day` (clamped to the month's
- * length), so a partial current month can be compared with the same stretch
- * of the month before it.
- */
-export function monthTotalsThrough(
-  lines: Line[],
-  month: string,
-  day: number,
-): Totals {
-  const last = Number(monthEnd(month).slice(8, 10));
-  const cutoff = `${month}-${String(Math.min(day, last)).padStart(2, "0")}`;
+/** Totals from the start of the month through the given date, inclusive. */
+export function monthTotalsThrough(lines: Line[], through: string): Totals {
+  const month = monthOf(through);
   return (
-    monthTotals(lines.filter((l) => l.month === month && l.date <= cutoff)).get(
-      month,
-    ) ?? empty()
+    monthTotals(
+      lines.filter((l) => l.month === month && l.date <= through),
+    ).get(month) ?? empty()
   );
 }
 
@@ -133,11 +124,12 @@ export function categoryBreakdown(
   lines: Line[],
   month: string,
   avgWindow: string[],
+  lastMonthThrough = monthEnd(prevMonth(month)),
 ): CategoryRow[] {
   const spendLines = lines.filter(
     (l) => bucketOf(l) !== "income" && bucketOf(l) !== "savings",
   );
-  const last = prevMonth(month);
+  const last = monthOf(lastMonthThrough);
   const windowSet = new Set(avgWindow);
   type Acc = {
     id: number | null;
@@ -181,7 +173,7 @@ export function categoryBreakdown(
     });
     for (const a of [p, leaf]) {
       if (l.month === month) a.thisMonth += cents;
-      if (l.month === last) a.lastMonth += cents;
+      if (l.month === last && l.date <= lastMonthThrough) a.lastMonth += cents;
       if (windowSet.has(l.month)) a.windowSum += cents;
     }
   }
