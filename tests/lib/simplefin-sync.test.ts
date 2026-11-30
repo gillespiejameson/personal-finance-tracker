@@ -436,40 +436,39 @@ describe("syncPayload", () => {
     });
   });
 
-  it("lets one CSV twin be claimed once, so the second feed row inserts", () => {
+  it.each([
+    ["the closer feed row", "2026-09-04", "t2"],
+    ["the first feed row on a tie", "2026-09-05", "t1"],
+  ])("lets %s claim the only CSV twin", (_, secondDate, expectedId) => {
     const { db, chk } = seed();
-    csvRow(
-      db,
-      chk.id,
-      "a.csv",
-      "2026-09-04",
-      -2132,
-      "VERCEL INC. VERCEL.COM CA",
-    );
+    const csvDescription = "ACME SUPPLY EXAMPLE.COM CA";
+    const feedDescription = `${csvDescription} 4242 - CARDHOLDER`;
+    csvRow(db, chk.id, "a.csv", "2026-09-04", -2132, csvDescription);
+
     const { results } = syncPayload(
       db,
       {
         accounts: [
           account("ACT-1", [
-            txn(
-              "t1",
-              "2026-09-03",
-              "-21.32",
-              "VERCEL INC. VERCEL.COM CA 4242 - CARDHOLDER",
-            ),
-            txn(
-              "t2",
-              "2026-09-04",
-              "-21.32",
-              "VERCEL INC. VERCEL.COM CA 4242 - CARDHOLDER",
-            ),
+            txn("t1", "2026-09-03", "-21.32", feedDescription),
+            txn("t2", secondDate, "-21.32", feedDescription),
           ]),
         ],
       },
       { now: NOW },
     );
+
     expect(results[0]).toMatchObject({ added: 1, matched: 1 });
-    expect(allTxns(db)).toHaveLength(2);
+    const rows = allTxns(db);
+    expect(rows).toHaveLength(2);
+    expect(rows.map((row) => row.externalId).sort()).toEqual(["t1", "t2"]);
+    expect(
+      mustFind(
+        rows,
+        (row) => row.rawDescription === csvDescription,
+        "the CSV row",
+      ),
+    ).toMatchObject({ externalId: expectedId, date: "2026-09-04" });
   });
 
   it("does not claim a same-amount row five days away", () => {
