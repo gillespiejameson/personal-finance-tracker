@@ -56,6 +56,9 @@ export const VANISHED_PENDING_DAYS = 14;
 /** Guard against an endless hunt for a free dedupe hash. */
 const MAX_OCCURRENCE = 100;
 
+/** Maximum gap between a posted feed row and a possible CSV twin. */
+const FUZZY_DATE_WINDOW_DAYS = 3;
+
 export const NOT_CONNECTED_ERROR = "SimpleFIN is not connected.";
 /** What a caller is told when something unforeseen broke; never the raw text. */
 export const SYNC_FAILED_ERROR = "Sync failed.";
@@ -220,31 +223,18 @@ function syncAccount(
           and(
             eq(transactions.accountId, accountId),
             isNull(transactions.externalId),
-            gte(transactions.date, addDays(dates[0], -3)),
-            lte(transactions.date, addDays(dates[dates.length - 1], 3)),
+            gte(transactions.date, addDays(dates[0], -FUZZY_DATE_WINDOW_DAYS)),
+            lte(
+              transactions.date,
+              addDays(dates[dates.length - 1], FUZZY_DATE_WINDOW_DAYS),
+            ),
           ),
         )
         .all()
     : [];
-  // The pool was read before the exact pass, so a row an exact hash match has
-  // already claimed in this batch is still in it; it must not be taken twice.
+  const fuzzyByAmount = Map.groupBy(fuzzyPool, (row) => row.amountCents);
+  // Both passes share the pool, so a CSV row can be claimed only once.
   const claimed = new Set<number>();
-  const claimFuzzy = (r: MappedRow): number | null => {
-    let best: { i: number; dist: number } | null = null;
-    for (let i = 0; i < fuzzyPool.length; i++) {
-      const c = fuzzyPool[i];
-      if (claimed.has(c.id)) continue;
-      if (c.amountCents !== r.row.amountCents) continue;
-      const dist = Math.abs(daysBetween(c.date, r.row.date));
-      if (dist > 3 || similarity(c.rawDescription, r.row.rawDescription) < 0.85)
-        continue;
-      // Nearest date wins, so a repeat charge does not steal its neighbour.
-      if (best === null || dist < best.dist) best = { i, dist };
-    }
-    if (best === null) return null;
-    const [c] = fuzzyPool.splice(best.i, 1);
-    return c.id;
-  };
 
   const holderOf = (hash: string) =>
     tx
@@ -256,7 +246,6 @@ function syncAccount(
   // Identical same-day rows get distinct occurrence numbers, exactly as a
   // CSV import numbers them, so a later file of the same rows dedupes cleanly.
   const occurrences = new Map<string, number>();
-  const toInsert: { row: MappedRow; hash: string }[] = [];
   // Pass one settles every row an external id or an exact hash accounts for.
   // Whatever finds no holder waits here rather than inserting at once, so the
   // fuzzy pass below is only ever offered rows no exact match wanted.
@@ -328,28 +317,33 @@ function syncAccount(
       throw new Error(`no free dedupe hash for transaction ${r.externalId}`);
   }
 
-  // Rule 2b, pass two: what is left over may look for a differently worded
-  // twin. A pending feed row is never offered one — a CSV export is older
-  // than the live feed, so a row the bank still holds cannot be the posted
-  // row in the file, and claiming it would flip the user's row to pending
-  // for rule 5 to delete later.
-  for (const entry of unresolved) {
-    const r = entry.row;
-    const twin = r.pending ? null : claimFuzzy(r);
-    if (twin === null) {
-      toInsert.push(entry);
-      continue;
+  // Rule 2b: match posted rows nearest-date-first across the whole batch.
+  // Each distance uses the original feed and pool order to break ties.
+  const fuzzyMatched = new Set<MappedRow>();
+  for (let distance = 0; distance <= FUZZY_DATE_WINDOW_DAYS; distance++) {
+    for (const { row: r } of unresolved) {
+      if (r.pending || fuzzyMatched.has(r)) continue;
+      const twin = fuzzyByAmount
+        .get(r.row.amountCents)
+        ?.find(
+          (candidate) =>
+            !claimed.has(candidate.id) &&
+            Math.abs(daysBetween(candidate.date, r.row.date)) === distance &&
+            similarity(candidate.rawDescription, r.row.rawDescription) >= 0.85,
+        );
+      if (!twin) continue;
+
+      tx.update(transactions)
+        .set({ externalId: r.externalId, pending: r.pending })
+        .where(eq(transactions.id, twin.id))
+        .run();
+      claimed.add(twin.id);
+      fuzzyMatched.add(r);
+      result.matched++;
     }
-    tx.update(transactions)
-      .set({ externalId: r.externalId, pending: r.pending })
-      .where(eq(transactions.id, twin))
-      .run();
-    // No `claimed.add`: `claimFuzzy` splices its pick out of the pool and no
-    // exact match runs after this pass. The set still guards the pool against
-    // the rows the exact pass claimed while they sat in it.
-    result.matched++;
   }
 
+  const toInsert = unresolved.filter(({ row }) => !fuzzyMatched.has(row));
   let freshIds: number[] = [];
   if (toInsert.length) {
     const importId = createImportRow(
