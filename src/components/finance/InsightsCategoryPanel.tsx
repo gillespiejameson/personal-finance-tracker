@@ -18,11 +18,13 @@ import type { CategoryRow } from "@/lib/insights/aggregate";
 export function InsightsCategoryPanel({
   rows,
   month,
+  lastMonthThrough,
   totalCents,
   children,
 }: {
   rows: CategoryRow[];
   month: string;
+  lastMonthThrough: string;
   totalCents: number;
   children?: ReactNode;
 }) {
@@ -95,6 +97,7 @@ export function InsightsCategoryPanel({
         <CategoryTable
           rows={rows}
           month={month}
+          lastMonthThrough={lastMonthThrough}
           open={open}
           onToggle={(name) => {
             toggle(name);

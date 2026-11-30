@@ -89,6 +89,7 @@ export default async function InsightsPage({
         <InsightsCategoryPanel
           rows={p.breakdown}
           month={p.month}
+          lastMonthThrough={p.lastMonthThrough}
           totalCents={p.totals.spent}
         >
           <Card className="col-span-7">

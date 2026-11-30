@@ -252,16 +252,17 @@ describe("buckets and month totals", () => {
     expect(july?.fixed).toBe(6000);
     expect(july?.variable).toBe(25000 + 15000 + 2000);
   });
-  it("monthTotalsThrough cuts a month at a day and clamps to the month end", () => {
+  it("monthTotalsThrough includes the cutoff date and ignores other months", () => {
     const lines = [
+      line("2026-07", 3, -500, "A"),
       line("2026-08", 3, -1000, "A"),
       line("2026-08", 10, -2000, "A"),
       line("2026-08", 31, -4000, "A"),
     ];
-    expect(monthTotalsThrough(lines, "2026-08", 10).variable).toBe(3000);
-    expect(monthTotalsThrough(lines, "2026-08", 40).variable).toBe(7000);
-    expect(monthTotalsThrough(lines, "2026-08", 10).spent).toBe(3000);
-    expect(monthTotalsThrough(lines, "2026-07", 10).variable).toBe(0);
+    expect(monthTotalsThrough(lines, "2026-08-10").variable).toBe(3000);
+    expect(monthTotalsThrough(lines, "2026-08-31").variable).toBe(7000);
+    expect(monthTotalsThrough(lines, "2026-08-10").spent).toBe(3000);
+    expect(monthTotalsThrough(lines, "2026-09-10").variable).toBe(0);
   });
   it("finds data months and complete months", () => {
     const { db } = seed();
