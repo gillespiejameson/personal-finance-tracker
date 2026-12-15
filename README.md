@@ -38,8 +38,8 @@ import can be undone from the toast that follows it.
 ## Importing statements
 
 CSV and OFX/QFX are supported. Built-in profiles cover Chase, Bank of America,
-Wells Fargo, Capital One, Amex, Discover and Citi; a file is matched to one by
-its header signature, so a recognized bank imports with no questions asked.
+Wells Fargo, Capital One, Amex, Apple Card, Discover and Citi. Files are matched by
+header signature so recognized exports skip the mapping wizard.
 
 When no profile matches, the mapping wizard opens: name the profile, pick the
 date, description and amount columns (or separate debit/credit columns), say

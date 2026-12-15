@@ -98,6 +98,25 @@ export const BUILTIN_PROFILES: BankProfile[] = [
     signConvention: "outflow_positive",
   }),
   P(
+    "Apple Card",
+    [
+      "Transaction Date",
+      "Clearing Date",
+      "Description",
+      "Merchant",
+      "Category",
+      "Type",
+      "Amount (USD)",
+      "Purchased By",
+    ],
+    {
+      dateCol: "Transaction Date",
+      descCol: "Description",
+      amountCol: "Amount (USD)",
+      signConvention: "outflow_positive",
+    },
+  ),
+  P(
     "Discover",
     ["Trans. Date", "Post Date", "Description", "Amount", "Category"],
     {
