@@ -1,0 +1,4 @@
+Transaction Date,Clearing Date,Description,Merchant,Category,Type,Amount (USD),Purchased By
+01/31/2026,02/02/2026,"DEMO BOOKS, SPRINGFIELD IL",Demo Books,Shopping,Purchase,24.95,Sample Buyer
+02/04/2026,02/05/2026,DEMO BOOKS RETURN,Demo Books,Shopping,Credit,-3.50,Sample Buyer
+02/13/2026,02/13/2026,TEST CARD PAYMENT,Test Payment,Payment,Payment,-21.45,Sample Buyer

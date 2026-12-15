@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseCsv } from "@/lib/import/csv";
 import { detectDateFormat, detectProfile } from "@/lib/import/detect";
+import { normalizeRow } from "@/lib/import/normalizeRow";
 import { BUILTIN_PROFILES } from "@/lib/import/profiles";
 
 const headersOf = (f: string) =>
@@ -20,6 +21,26 @@ describe("detectProfile", () => {
     expect(detectProfile(headersOf("amex.csv"), BUILTIN_PROFILES)?.name).toBe(
       "American Express",
     ));
+  it("uses Apple Card transaction dates and reverses the export signs", () => {
+    const { headers, rows } = parseCsv(
+      fs.readFileSync("tests/fixtures/apple-card.csv", "utf8"),
+    );
+    const profile = detectProfile(headers, BUILTIN_PROFILES);
+    expect(profile?.name).toBe("Apple Card");
+    if (!profile) throw new Error("Expected Apple Card profile");
+    expect(rows.map((row, i) => normalizeRow(row, profile, i))).toMatchObject([
+      {
+        ok: true,
+        row: {
+          date: "2026-01-31",
+          amountCents: -2495,
+          rawDescription: "DEMO BOOKS, SPRINGFIELD IL",
+        },
+      },
+      { ok: true, row: { date: "2026-02-04", amountCents: 350 } },
+      { ok: true, row: { date: "2026-02-13", amountCents: 2145 } },
+    ]);
+  });
   it("returns null for unknown", () =>
     expect(
       detectProfile(headersOf("unknown.csv"), BUILTIN_PROFILES),
